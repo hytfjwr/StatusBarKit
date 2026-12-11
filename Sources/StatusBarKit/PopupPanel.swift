@@ -87,6 +87,11 @@ public final class PopupPanel: NSPanel {
 
         glassView.wantsLayer = true
         glassView.layer?.masksToBounds = true
+        // On macOS 27, a key glass-only borderless window uses the default outline for its shadow:
+        // rounded at the top and square at the bottom. Clipping the root layer to the popup radius
+        // gives the system the glass shape for its shadow.
+        glassView.layer?.cornerRadius = Theme.popupCornerRadius
+        glassView.layer?.cornerCurve = .continuous
 
         glassView.contentView = hostingView
 
