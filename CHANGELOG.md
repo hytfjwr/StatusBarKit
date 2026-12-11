@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.10.2] - 2026-12-11
+
+- fix: keep the popup shadow on its rounded corners on macOS 27 (#35)
+- fix(ci): invoke pinned SwiftFormat/SwiftLint by absolute path
+- build(deps): bump actions/checkout from 6 to 7 (#33)
+
 ## [1.10.1] - 2026-11-13
 
 - fix: drop propagating install_name linkerSetting breaking plugin links
