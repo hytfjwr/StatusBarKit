@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.10.3] - 2026-12-11
+
+- fix: signal the whole process group on ShellCommand timeout and read pipes while running (#37)
+
 ## [1.10.2] - 2026-12-11
 
 - fix: keep the popup shadow on its rounded corners on macOS 27 (#35)
