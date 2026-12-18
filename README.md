@@ -8,14 +8,14 @@ This package provides two library targets:
 
 | Library | Platform | Description |
 |---|---|---|
-| **StatusBarKit** | macOS 26+ | Full SDK — widgets, popups, themes, plugin system (dynamic library) |
+| **StatusBarKit** | macOS 15+ | Full SDK — widgets, popups, themes, plugin system (dynamic library). `PopupPanel`, `PopupManager` and `GlassEffect` require macOS 26 |
 | **StatusBarIPC** | macOS 15+ | IPC protocol types for CLI communication (static library) |
 
-`StatusBarKit` re-exports `StatusBarIPC`, so existing code that `import StatusBarKit` gains access to IPC types automatically. CLI tools that only need wire types can depend on `StatusBarIPC` alone, without the macOS 26 requirement.
+`StatusBarKit` re-exports `StatusBarIPC`, so existing code that `import StatusBarKit` gains access to IPC types automatically. CLI tools that only need wire types can depend on `StatusBarIPC` alone, without AppKit or the dynamic library.
 
 ## Requirements
 
-- macOS 15+ (StatusBarIPC) / macOS 26+ (StatusBarKit)
+- macOS 15+ (`PopupPanel`, `PopupManager` and `GlassEffect` are marked `@available(macOS 26, *)`)
 - Swift 6.2+
 - Xcode 26+
 
@@ -27,7 +27,7 @@ Add StatusBarKit as a dependency in your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/hytfjwr/StatusBarKit.git", from: "1.4.0"),
+    .package(url: "https://github.com/hytfjwr/StatusBarKit.git", from: "1.10.3"),
 ]
 ```
 
