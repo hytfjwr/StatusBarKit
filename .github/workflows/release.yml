@@ -13,19 +13,25 @@ on:
           - major
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+
+# Two runs would compute the same next version and race on the release branch.
+concurrency:
+  group: release-prepare
+  cancel-in-progress: false
 
 jobs:
   test:
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Select Xcode 26
-        uses: maxim-lobanov/setup-xcode@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          xcode-version: '26'
+          persist-credentials: false
+
+      # 26.6 is the newest Xcode 26 on the macos-26 image. The image has no Xcode_26.app link,
+      # so bump this when the image drops 26.6.
+      - name: Select Xcode 26
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
 
       - name: Build
         run: swift build
@@ -36,40 +42,53 @@ jobs:
   prepare:
     needs: test
     runs-on: macos-26
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      # Credentials stay persisted: "Push release branch" pushes with them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Calculate next version
         id: version
+        env:
+          BUMP: ${{ inputs.bump }}
         run: |
           LATEST=$(git tag -l 'v*' --sort=-v:refname | head -1)
           if [ -z "$LATEST" ]; then
             LATEST="v0.0.0"
           fi
           IFS='.' read -r MAJOR MINOR PATCH <<< "${LATEST#v}"
-          case "${{ github.event.inputs.bump }}" in
+          case "$BUMP" in
             major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
             minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
             patch) PATCH=$((PATCH + 1)) ;;
+            *) echo "::error::Unknown bump: $BUMP"; exit 1 ;;
           esac
           VERSION="${MAJOR}.${MINOR}.${PATCH}"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "previous_tag=${LATEST}" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=${VERSION}"
+            echo "tag=v${VERSION}"
+            echo "previous_tag=${LATEST}"
+          } >> "$GITHUB_OUTPUT"
           echo "Releasing v${VERSION} (previous: ${LATEST})"
 
       - name: Create release branch
-        run: git checkout -b release/${{ steps.version.outputs.tag }}
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: git checkout -b "release/$TAG"
 
       - name: Update CHANGELOG
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          LATEST_TAG: ${{ steps.version.outputs.previous_tag }}
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
           DATE=$(date +%Y-%m-%d)
 
           # Collect commits since last tag into a temp file
-          LATEST_TAG="${{ steps.version.outputs.previous_tag }}"
           if [ "$LATEST_TAG" != "v0.0.0" ]; then
             git log "${LATEST_TAG}..HEAD" --pretty=format:"- %s" --no-merges | grep -v "^- chore: release " > /tmp/commits.txt || true
           else
@@ -95,27 +114,31 @@ jobs:
           rm -f /tmp/commits.txt
 
       - name: Update StatusBarKitVersion.swift
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
           sed -i '' "s/public let statusBarKitVersion = \".*\"/public let statusBarKitVersion = \"${VERSION}\"/" \
             Sources/StatusBarKit/StatusBarKitVersion.swift
 
       - name: Commit version bump
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          TAG="${{ steps.version.outputs.tag }}"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add CHANGELOG.md Sources/StatusBarKit/StatusBarKitVersion.swift
           git commit -m "chore: release ${TAG}"
 
       - name: Push release branch
-        run: git push origin release/${{ steps.version.outputs.tag }}
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: git push origin "release/$TAG"
 
       - name: Create release PR
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          TAG="${{ steps.version.outputs.tag }}"
           gh pr create \
             --title "chore: release ${TAG}" \
             --body "$(cat <<EOF
@@ -129,3 +152,10 @@ jobs:
           )" \
             --head "release/${TAG}" \
             --base main
+
+      # PRs opened with GITHUB_TOKEN do not trigger pull_request runs, so run CI on the release branch here.
+      - name: Run CI on the release branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: gh workflow run ci.yml --ref "release/$TAG"

@@ -6,38 +6,60 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
+
+# Keyed by the PR's branch: every closed PR starts this workflow, and a shared
+# group would let an unrelated closure replace a release run still waiting.
+concurrency:
+  group: release-publish-${{ github.event.pull_request.head.ref }}
+  cancel-in-progress: false
 
 jobs:
   publish:
     if: >-
       github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
       startsWith(github.event.pull_request.head.ref, 'release/')
     runs-on: macos-26
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
+      # Check out the merge commit, not main, so the tag points at the release commit even if main moved on.
+      # Credentials stay persisted: "Create tag" pushes with them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 0
 
+      # 26.6 is the newest Xcode 26 on the macos-26 image. The image has no Xcode_26.app link,
+      # so bump this when the image drops 26.6.
       - name: Select Xcode 26
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: '26'
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
 
       - name: Extract version from branch name
         id: version
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
-          BRANCH="${{ github.event.pull_request.head.ref }}"
-          TAG="${BRANCH#release/}"
-          VERSION="${TAG#v}"
+          if ! [[ "$HEAD_REF" =~ ^release/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Unexpected release branch name: $HEAD_REF"
+            exit 1
+          fi
+          TAG="${HEAD_REF#release/}"
+          FILE_VERSION=$(sed -n 's/^public let statusBarKitVersion = "\(.*\)"/\1/p' \
+            Sources/StatusBarKit/StatusBarKitVersion.swift)
+          if [ "v$FILE_VERSION" != "$TAG" ]; then
+            echo "::error::StatusBarKitVersion.swift says $FILE_VERSION but the branch is $HEAD_REF"
+            exit 1
+          fi
           PREV=$(git tag -l 'v*' --sort=-v:refname | head -1)
           if [ -z "$PREV" ]; then
             PREV="v0.0.0"
           fi
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "previous_tag=${PREV}" >> "$GITHUB_OUTPUT"
+          {
+            echo "tag=${TAG}"
+            echo "previous_tag=${PREV}"
+          } >> "$GITHUB_OUTPUT"
           echo "Publishing ${TAG} (previous: ${PREV})"
 
       - name: Build release binary
@@ -46,23 +68,22 @@ jobs:
       - name: Package artifacts
         run: make package
 
+      # Tag only after the build and packaging passed, so a failed build leaves no tag behind.
       - name: Create tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          TAG="${{ steps.version.outputs.tag }}"
           git tag "$TAG"
-          git push origin "$TAG"
+          git push origin "refs/tags/$TAG"
 
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          PREV: ${{ steps.version.outputs.previous_tag }}
         run: |
-          TAG="${{ steps.version.outputs.tag }}"
-          PREV="${{ steps.version.outputs.previous_tag }}"
-          NOTES_FLAG="--generate-notes"
+          args=(--title "$TAG" --generate-notes)
           if [ "$PREV" != "v0.0.0" ]; then
-            NOTES_FLAG="--generate-notes --notes-start-tag ${PREV}"
+            args+=(--notes-start-tag "$PREV")
           fi
-          gh release create "$TAG" \
-            StatusBarKit.zip \
-            --title "$TAG" \
-            $NOTES_FLAG
+          gh release create "$TAG" StatusBarKit.zip "${args[@]}"
