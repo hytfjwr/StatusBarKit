@@ -8,9 +8,10 @@ on:
 permissions:
   contents: read
 
-# Two runs must not race on the same tag.
+# Keyed by the PR's branch: every closed PR starts this workflow, and a shared
+# group would let an unrelated closure replace a release run still waiting.
 concurrency:
-  group: release-publish
+  group: release-publish-${{ github.event.pull_request.head.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -45,6 +46,12 @@ jobs:
             exit 1
           fi
           TAG="${HEAD_REF#release/}"
+          FILE_VERSION=$(sed -n 's/^public let statusBarKitVersion = "\(.*\)"/\1/p' \
+            Sources/StatusBarKit/StatusBarKitVersion.swift)
+          if [ "v$FILE_VERSION" != "$TAG" ]; then
+            echo "::error::StatusBarKitVersion.swift says $FILE_VERSION but the branch is $HEAD_REF"
+            exit 1
+          fi
           PREV=$(git tag -l 'v*' --sort=-v:refname | head -1)
           if [ -z "$PREV" ]; then
             PREV="v0.0.0"

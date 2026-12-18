@@ -60,6 +60,7 @@ jobs:
     # Release PRs, their dispatched runs and release commits bump the version before the tag exists.
     if: >-
       !(github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
         startsWith(github.event.pull_request.head.ref, 'release/')) &&
       !(github.event_name == 'push' &&
         startsWith(github.event.head_commit.message, 'chore: release ')) &&
