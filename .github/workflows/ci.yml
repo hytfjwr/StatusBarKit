@@ -92,21 +92,13 @@ jobs:
           echo "Versions match."
 
   abi-check:
-    # Same skip as version-check: release branches only bump the version and carry the changes
-    # main was already checked with.
-    if: >-
-      !(github.event_name == 'pull_request' &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        startsWith(github.event.pull_request.head.ref, 'release/')) &&
-      !(github.event_name == 'push' &&
-        startsWith(github.event.head_commit.message, 'chore: release ')) &&
-      !(github.event_name == 'workflow_dispatch' &&
-        startsWith(github.ref_name, 'release/'))
+    # Runs on release branches too: a commit added to a release branch after it was prepared
+    # would otherwise reach the tag unchecked and become the next baseline.
     runs-on: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The baseline is the latest v* tag, so fetch tags and their history.
+          # The baseline is the latest vX.Y.Z tag, so fetch tags and their history.
           fetch-depth: 0
           persist-credentials: false
 
