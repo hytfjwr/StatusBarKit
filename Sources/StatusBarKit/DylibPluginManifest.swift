@@ -69,14 +69,29 @@ public struct SemanticVersion: Sendable, Comparable {
     public let minor: Int
     public let patch: Int
 
+    /// Parses `major.minor` or `major.minor.patch`, with an optional leading `v` or `V` as in
+    /// release tags (`v1.2.3`). Returns nil for anything else, including pre-release or build
+    /// suffixes, so a caller never compares against a misread version.
     public init?(_ string: String) {
-        let parts = string.split(separator: ".").compactMap { Int($0) }
-        guard parts.count >= 2 else {
+        var body = Substring(string)
+        if body.first == "v" || body.first == "V" {
+            body = body.dropFirst()
+        }
+        let fields = body.split(separator: ".", omittingEmptySubsequences: false)
+        // Every field must be plain ASCII digits. Skipping the fields that fail to parse
+        // shifted the rest into the wrong places ("v1.2.3" read as 2.3.0).
+        let parts = fields.compactMap { field -> Int? in
+            guard field.allSatisfy({ $0.isASCII && $0.isNumber }) else {
+                return nil
+            }
+            return Int(field)
+        }
+        guard parts.count == fields.count, (2 ... 3).contains(parts.count) else {
             return nil
         }
         major = parts[0]
         minor = parts[1]
-        patch = parts.count >= 3 ? parts[2] : 0
+        patch = parts.count == 3 ? parts[2] : 0
     }
 
     /// Creates a semantic version from individual components.

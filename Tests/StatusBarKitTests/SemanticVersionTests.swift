@@ -27,6 +27,32 @@ struct SemanticVersionTests {
         #expect(SemanticVersion("") == nil)
     }
 
+    @Test(arguments: ["v1.2.3", "V1.2.3"])
+    func `Accepts a leading v`(input: String) {
+        let v = SemanticVersion(input)
+        #expect(v?.major == 1)
+        #expect(v?.minor == 2)
+        #expect(v?.patch == 3)
+    }
+
+    @Test
+    func `Accepts a leading v on major.minor`() {
+        let v = SemanticVersion("v2.5")
+        #expect(v?.major == 2)
+        #expect(v?.minor == 5)
+        #expect(v?.patch == 0)
+    }
+
+    @Test(arguments: [
+        "v", "v1", "vv1.2.3", "x1.2.3", " 1.2.3", "1.2.3 ", "1.2.3\n",
+        "1.x.3", "1..3", ".1.2", "1.2.", "1.2.3.4",
+        "+1.2.3", "-1.2.3", "1.2.3-beta", "1.2.3-beta.1", "1.2.3+build",
+        "١.٢.٣", "99999999999999999999.0.0",
+    ])
+    func `Rejects malformed input instead of misreading it`(input: String) {
+        #expect(SemanticVersion(input) == nil)
+    }
+
     @Test
     func `Init with components`() {
         let v = SemanticVersion(major: 3, minor: 1, patch: 4)
