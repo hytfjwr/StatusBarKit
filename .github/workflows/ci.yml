@@ -91,6 +91,25 @@ jobs:
           fi
           echo "Versions match."
 
+  abi-check:
+    # Runs on release branches too: a commit added to a release branch after it was prepared
+    # would otherwise reach the tag unchecked and become the next baseline.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The baseline is the latest vX.Y.Z tag, so fetch tags and their history.
+          fetch-depth: 0
+          persist-credentials: false
+
+      # 26.6 is the newest Xcode 26 on the macos-26 image. The image has no Xcode_26.app link,
+      # so bump this when the image drops 26.6.
+      - name: Select Xcode 26
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+
+      - name: Check the public ABI against the latest release
+        run: scripts/check-abi.sh
+
   format-check:
     runs-on: macos-26
     steps:
