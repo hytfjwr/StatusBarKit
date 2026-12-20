@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.10.4] - 2026-12-20
+
+- docs: correct the macOS requirement and install version in the README (#42)
+- ci: check the public ABI against the latest release tag (#41)
+- fix: accept a leading v in SemanticVersion and reject malformed versions (#40)
+- ci: pin actions, drop setup-xcode and narrow workflow permissions (#39)
+
 ## [1.10.3] - 2026-12-11
 
 - fix: signal the whole process group on ShellCommand timeout and read pipes while running (#37)
