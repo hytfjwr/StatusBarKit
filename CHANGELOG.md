@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-27
+
+- feat: report whether an installed plugin waits for a restart (#44)
+
 ## [1.10.4] - 2026-12-20
 
 - docs: correct the macOS requirement and install version in the README (#42)
