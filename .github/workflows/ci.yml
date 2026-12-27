@@ -4,9 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Release PRs are opened with GITHUB_TOKEN, which does not trigger pull_request runs,
-  # so release.yml dispatches this workflow on the release branch instead.
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -57,15 +54,13 @@ jobs:
         run: /usr/local/bin/swiftlint lint --strict
 
   version-check:
-    # Release PRs, their dispatched runs and release commits bump the version before the tag exists.
+    # Release PRs and release commits bump the version before the tag exists.
     if: >-
       !(github.event_name == 'pull_request' &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         startsWith(github.event.pull_request.head.ref, 'release/')) &&
       !(github.event_name == 'push' &&
-        startsWith(github.event.head_commit.message, 'chore: release ')) &&
-      !(github.event_name == 'workflow_dispatch' &&
-        startsWith(github.ref_name, 'release/'))
+        startsWith(github.event.head_commit.message, 'chore: release '))
     runs-on: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
