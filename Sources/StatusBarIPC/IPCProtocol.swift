@@ -133,6 +133,9 @@ public struct PluginManifestEntryDTO: Codable, Sendable, Equatable {
     public let zipSHA256: String?
     /// Matching DylibPluginManifest.id; nil if unresolved.
     public let pluginID: String?
+    /// Whether the installed version only loads after StatusBar restarts.
+    /// nil when the app does not report it (versions before this field was added).
+    public let restartRequired: Bool?
 
     public init(
         source: String,
@@ -140,12 +143,32 @@ public struct PluginManifestEntryDTO: Codable, Sendable, Equatable {
         resolvedVersion: String?,
         zipSHA256: String?,
         pluginID: String?,
+        restartRequired: Bool?,
     ) {
         self.source = source
         self.declaredVersion = declaredVersion
         self.resolvedVersion = resolvedVersion
         self.zipSHA256 = zipSHA256
         self.pluginID = pluginID
+        self.restartRequired = restartRequired
+    }
+
+    /// Leaves `restartRequired` nil. Kept separate from the initializer above for ABI stability.
+    public init(
+        source: String,
+        declaredVersion: String,
+        resolvedVersion: String?,
+        zipSHA256: String?,
+        pluginID: String?,
+    ) {
+        self.init(
+            source: source,
+            declaredVersion: declaredVersion,
+            resolvedVersion: resolvedVersion,
+            zipSHA256: zipSHA256,
+            pluginID: pluginID,
+            restartRequired: nil,
+        )
     }
 }
 
@@ -165,6 +188,9 @@ public struct InstalledPluginDTO: Codable, Sendable, Equatable {
     public let source: String
     /// Wall-clock install time. Serialized over IPC as Unix-epoch seconds (Double).
     public let installedAt: Date
+    /// Whether the installed version only loads after StatusBar restarts.
+    /// nil when the app does not report it (versions before this field was added).
+    public let restartRequired: Bool?
 
     public init(
         id: String,
@@ -173,6 +199,7 @@ public struct InstalledPluginDTO: Codable, Sendable, Equatable {
         bundleName: String,
         source: String,
         installedAt: Date,
+        restartRequired: Bool?,
     ) {
         self.id = id
         self.name = name
@@ -180,5 +207,26 @@ public struct InstalledPluginDTO: Codable, Sendable, Equatable {
         self.bundleName = bundleName
         self.source = source
         self.installedAt = installedAt
+        self.restartRequired = restartRequired
+    }
+
+    /// Leaves `restartRequired` nil. Kept separate from the initializer above for ABI stability.
+    public init(
+        id: String,
+        name: String,
+        version: String,
+        bundleName: String,
+        source: String,
+        installedAt: Date,
+    ) {
+        self.init(
+            id: id,
+            name: name,
+            version: version,
+            bundleName: bundleName,
+            source: source,
+            installedAt: installedAt,
+            restartRequired: nil,
+        )
     }
 }
